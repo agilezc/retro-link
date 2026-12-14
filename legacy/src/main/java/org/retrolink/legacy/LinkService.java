@@ -21,6 +21,7 @@ public class LinkService extends Service {
  public static volatile long latestStateAt;
  private static volatile String albumArtKey="",wantedArtKey="";
  private final java.util.concurrent.ThreadPoolExecutor artWorker=new java.util.concurrent.ThreadPoolExecutor(1,1,0L,java.util.concurrent.TimeUnit.MILLISECONDS,new java.util.concurrent.ArrayBlockingQueue<Runnable>(1),new java.util.concurrent.ThreadPoolExecutor.DiscardOldestPolicy());
+ public static volatile String callState="";
  public static final String EVENT="org.retrolink.legacy.EVENT";
  private static final UUID UUID_LINK=UUID.fromString("f763c920-dcd1-48a8-bbea-620879e6f823");
  private final Handler handler=new Handler();
@@ -35,12 +36,19 @@ public class LinkService extends Service {
  private long sequence=0;
  private final LinkedHashSet<String> seen=new LinkedHashSet<String>();
 
- public void onCreate(){super.onCreate(); Notification n=new Notification(android.R.drawable.ic_media_play,"Retro Link 已启动",System.currentTimeMillis());
+ public void onCreate(){super.onCreate();TimescapeBridge.refreshWeChatIcon(this); Notification n=new Notification(android.R.drawable.ic_media_play,"Retro Link 已启动",System.currentTimeMillis());
   Intent open=new Intent(this,MainActivity.class);PendingIntent pi=PendingIntent.getActivity(this,0,open,0);
   try{Notification.class.getMethod("setLatestEventInfo",Context.class,CharSequence.class,CharSequence.class,PendingIntent.class).invoke(n,this,"Retro Link","音乐遥控连接服务",pi);}catch(Exception e){}
   startForeground(1,n); }
  public int onStartCommand(Intent intent,int flags,int startId){
+  if(intent!=null && ("sms_send".equals(intent.getAction())||"sms_status".equals(intent.getAction()))){try{JSONObject j=new JSONObject(intent.getStringExtra("data"));j.put("type",intent.getAction()).put("session",session);send(j);}catch(Exception e){event("短信请求未送达，草稿已保留");}return START_STICKY;}
   if(intent!=null && "stop".equals(intent.getAction())){getSharedPreferences("link",0).edit().putBoolean("connection_enabled",false).commit();stopSelf();return START_NOT_STICKY;}
+  if(intent!=null && "call_command".equals(intent.getAction())){
+   try{send(new JSONObject().put("type","call_command").put("session",session)
+       .put("id",intent.getStringExtra("id")).put("op",intent.getStringExtra("op")));}
+   catch(Exception error){event("主手机未连接");}
+   return START_STICKY;
+  }
   if(intent!=null && "command".equals(intent.getAction())){command(intent.getStringExtra("op"));return START_STICKY;}
   if(intent!=null && ("phone_status_request".equals(intent.getAction())||
       "phone_ring".equals(intent.getAction())||"phone_ring_stop".equals(intent.getAction())||"phone_mode".equals(intent.getAction()))){
@@ -55,7 +63,7 @@ public class LinkService extends Service {
    return START_STICKY;
   }
   if(intent!=null && "calendar".equals(intent.getAction())){try{JSONObject j=new JSONObject();j.put("type","calendar_request");j.put("session",session);send(j);}catch(Exception e){event("日历未刷新：蓝牙未连接");}return START_STICKY;}
-  if(intent!=null && "reply".equals(intent.getAction())){try{JSONObject j=new JSONObject();j.put("type","reply");j.put("id",java.util.UUID.randomUUID().toString());j.put("session",session);j.put("token",intent.getStringExtra("token"));j.put("text",intent.getStringExtra("text"));send(j);}catch(Exception e){JSONObject ack=new JSONObject();try{ack.put("type","reply_ack");ack.put("result","手机未连接，未发送");data(ack);}catch(Exception ignored){}}return START_STICKY;}
+  if(intent!=null && ("reply".equals(intent.getAction())||"notification_action".equals(intent.getAction()))){try{JSONObject j=new JSONObject();j.put("type",intent.getAction());j.put("operation",intent.getStringExtra("operation"));j.put("id",java.util.UUID.randomUUID().toString());j.put("session",session);j.put("token",intent.getStringExtra("token"));j.put("text",intent.getStringExtra("text"));send(j);}catch(Exception e){JSONObject ack=new JSONObject();try{ack.put("type","reply_ack");ack.put("result","手机未连接，未发送");data(ack);}catch(Exception ignored){}}return START_STICKY;}
   if(intent!=null && "note".equals(intent.getAction())){String id=intent.getStringExtra("id");try{JSONObject j=new JSONObject();j.put("type","note");j.put("id",id);j.put("session",session);j.put("text",intent.getStringExtra("text"));j.put("audio",intent.getStringExtra("audio"));send(j);}catch(Exception e){try{JSONObject ack=new JSONObject();ack.put("type","note_ack");ack.put("id",id);ack.put("result","蓝牙未连接，未保存");latestNoteAck=ack.toString();data(ack);}catch(Exception ignored){}}return START_STICKY;}
   if(intent!=null && "chatgpt".equals(intent.getAction())){String id=intent.getStringExtra("id");try{JSONObject j=new JSONObject();j.put("type","chatgpt");j.put("id",id);j.put("session",session);j.put("text",intent.getStringExtra("text"));send(j);}catch(Exception e){try{JSONObject ack=new JSONObject();ack.put("type","chatgpt_ack");ack.put("id",id);ack.put("result","蓝牙未连接，未转交");latestChatAck=ack.toString();data(ack);}catch(Exception ignored){}}return START_STICKY;}
   if(!running){
@@ -119,6 +127,7 @@ public class LinkService extends Service {
     sendBroadcast(new Intent(EVENT).setPackage(getPackageName()).putExtra("clock_sync",true));
    }
    return;}
+  if("call_state".equals(type)){callState=j.toString();data(j);return;}
   if("album_art".equals(type)){receiveArt(j);return;}
   if("phone_status".equals(type)){latestPhoneStatus=j.toString();data(j);return;}
   if("phone_status_ack".equals(type)){data(j);return;}
@@ -126,13 +135,33 @@ public class LinkService extends Service {
   if("calendar".equals(type)){latestCalendar=j.toString();data(j);return;}
   if("note_ack".equals(type)){latestNoteAck=j.toString();data(j);return;}
   if("chatgpt_ack".equals(type)){latestChatAck=j.toString();data(j);return;}
+  if("sms_send_ack".equals(type)){SmsStore.put(this,j);data(j);return;}
+  if("native_sms".equals(type)){SmsStore.put(this,j);data(j);
+   if(NativeSmsInbox.store(this,j)){
+    synchronized(messages){
+     for(String raw:messages.values()){
+      JSONObject candidate=new JSONObject(raw);
+      if(NativeSmsInbox.hasMatchingNotification(this,candidate))
+       TimescapeBridge.remove(this,candidate.optString("key"));
+     }
+    }
+    send(new JSONObject().put("type","native_sms_ack").put("id",j.optString("id")));
+   }
+   return;
+  }
   if(type.startsWith("notification")){
+   if("notification".equals(type)&&j.optBoolean("timescape")){
+    if(NativeSmsInbox.hasMatchingNotification(this,j))TimescapeBridge.remove(this,j.optString("key"));
+    else TimescapeBridge.publish(this,j);
+   }
+   if("notification_remove".equals(type))TimescapeBridge.remove(this,j.optString("key"));
    synchronized(messages){if("notification_reset".equals(type))messages.clear();else if("notification_remove".equals(type))messages.remove(j.optString("key"));else{messages.put(j.optString("key"),j.toString());while(messages.size()>20)messages.remove(messages.keySet().iterator().next());}}
    data(j);return;
   }
   if("state".equals(type)||"ack".equals(type)||"reply_ack".equals(type))data(j);
  }catch(Exception e){event("处理失败："+e.getMessage());}}
  private void receiveArt(JSONObject j){
+  if (android.os.Build.VERSION.SDK_INT < 8) return;
   final String key=j.optString("key"),encoded=j.optString("jpeg");
   if(key.length()==0 || !key.equals(wantedArtKey) || encoded.length()>16000){android.util.Log.i("RetroArt","image rejected");return;}
   artWorker.execute(new Runnable(){public void run(){

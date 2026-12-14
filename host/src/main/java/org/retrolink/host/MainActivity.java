@@ -61,28 +61,19 @@ public class MainActivity extends Activity {
  private void showMenu(){if(menu!=null&&menu.isShowing()){menu.dismiss();return;}LinearLayout rows=new LinearLayout(this);rows.setOrientation(LinearLayout.VERTICAL);rows.setPadding(dp(18),dp(5),dp(18),dp(5));GradientDrawable bg=shape(PAPER,18);bg.setStroke(dp(1),0xffc9cac2);rows.setBackground(bg);
   menuRow(rows,"选择手机",R.drawable.ic_device,()->choosePhone());View line=new View(this);line.setBackgroundColor(0xffd2d3cb);rows.addView(line,new LinearLayout.LayoutParams(-1,1));menuRow(rows,"授权",R.drawable.ic_settings,()->showGrants());
   if(new NoteStore(this).count(false)>0){View rule=new View(this);rule.setBackgroundColor(0xffd2d3cb);rows.addView(rule,new LinearLayout.LayoutParams(-1,1));menuRow(rows,"转交微信",R.drawable.ic_device,()->startActivity(new Intent(this,NoteRelayActivity.class)));}
-  menuRow(rows,"试听最新录音",R.drawable.ic_device,()->playLatestVoice());
+  menuRow(rows,"Timescape 通知",R.drawable.ic_device,()->showTimescapeScope());
   menu=new PopupWindow(rows,dp(228),-2,true);menu.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));menu.setOutsideTouchable(true);menu.setOnDismissListener(()->refresh());menu.setElevation(0);menu.showAsDropDown(more,-dp(184),-dp(4));enter(rows,.94f);
  }
- private void playLatestVoice(){
-  byte[] audio=new NoteStore(this).latestVoice();
-  if(audio==null){Toast.makeText(this,"还没有录音笔记",Toast.LENGTH_SHORT).show();return;}
-  java.io.File file=null;
-  android.media.MediaPlayer player=new android.media.MediaPlayer();
-  try{
-   file=java.io.File.createTempFile("voice-preview",".3gp",getCacheDir());
-   try(java.io.FileOutputStream out=new java.io.FileOutputStream(file)){out.write(audio);}
-   try(java.io.FileInputStream in=new java.io.FileInputStream(file)){player.setDataSource(in.getFD());}
-   android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this).setTitle("试听最新录音")
-     .setPositiveButton("关闭",null).create();
-   dialog.setOnDismissListener(d->player.release());
-   player.setOnCompletionListener(p->dialog.dismiss());
-   player.setOnErrorListener((p,what,extra)->{dialog.dismiss();return true;});
-   player.prepare();
-   player.start();
-   dialog.show();
-  }catch(Exception e){player.release();Toast.makeText(this,"录音无法播放",Toast.LENGTH_SHORT).show();}
-  finally{if(file!=null)file.delete();}
+ private void showTimescapeScope(){
+  SharedPreferences prefs=getSharedPreferences("link",0);
+  int selected=prefs.getBoolean("timescape_all",false)?2:prefs.getBoolean("timescape_wechat",false)?1:0;
+  new AlertDialog.Builder(this).setTitle("同步通知内容到索尼 Timescape")
+      .setNegativeButton("取消",null)
+      .setSingleChoiceItems(new String[]{"关闭","仅微信","所有应用"},selected,(dialog,which)->{
+       dialog.dismiss();
+       prefs.edit().putBoolean("timescape_wechat",which==1).putBoolean("timescape_all",which==2).apply();
+       if(which>0&&!music())openMusic();else MediaAccess.snapshot();
+      }).show();
  }
  private void menuRow(LinearLayout rows,String label,int icon,final Runnable action){LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setFocusable(true);row.setClickable(true);row.setBackground(selectable());ImageView image=new ImageView(this);image.setImageResource(icon);row.addView(image,new LinearLayout.LayoutParams(dp(23),dp(23)));TextView t=text(label,16,INK);LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(0,-2,1);tp.leftMargin=dp(14);row.addView(t,tp);row.addView(text("›",20,MUTED));rows.addView(row,new LinearLayout.LayoutParams(-1,dp(64)));row.setOnClickListener(v->{menu.dismiss();action.run();});}
  private android.graphics.drawable.Drawable selectable(){android.util.TypedValue v=new android.util.TypedValue();getTheme().resolveAttribute(android.R.attr.selectableItemBackground,v,true);return getDrawable(v.resourceId);}
@@ -102,7 +93,34 @@ public class MainActivity extends Activity {
   if(devices.size()>3){LinearLayout nav=new LinearLayout(this);group.addView(nav);Button prev=button("←",()->fillDevices(group,devices,page-1)),next=button("→",()->fillDevices(group,devices,page+1));prev.setEnabled(page>0);next.setEnabled((page+1)*3<devices.size());nav.addView(prev,new LinearLayout.LayoutParams(0,dp(42),1));nav.addView(next,new LinearLayout.LayoutParams(0,dp(42),1));}}
  private Button button(String label,final Runnable action){Button b=new Button(this);b.setTypeface(body);b.setAllCaps(false);b.setText(label);b.setTextSize(14);b.setTextColor(INK);b.setBackground(selectable());b.setOnClickListener(v->action.run());return b;}
  private boolean calendarAccess(){return allowed(Manifest.permission.READ_CALENDAR)&&allowed(Manifest.permission.WRITE_CALENDAR);}
- private void showGrants(){LinearLayout root=sheet("授权");grantRow(root,"附近设备",nearby(),()->{asking=true;if(Build.VERSION.SDK_INT>=31&&!shouldShowRequestPermissionRationale(Manifest.permission.BLUETOOTH_CONNECT)&&getPreferences(0).getBoolean("denied_nearby",false)){external=true;asking=false;startActivityForResult(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,android.net.Uri.parse("package:"+getPackageName())),16);}else requestPermissions(new String[]{Manifest.permission.BLUETOOTH_CONNECT},10);});grantRow(root,"音乐访问",music(),()->openMusic());grantRow(root,"勿扰访问",getSystemService(android.app.NotificationManager.class).isNotificationPolicyAccessGranted(),()->{external=true;startActivityForResult(new Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS),18);});grantRow(root,"日历读写",calendarAccess(),()->{if(getPreferences(0).getBoolean("denied_calendar",false)&&!shouldShowRequestPermissionRationale(Manifest.permission.READ_CALENDAR)){external=true;startActivityForResult(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,android.net.Uri.parse("package:"+getPackageName())),16);}else{asking=true;requestPermissions(new String[]{Manifest.permission.READ_CALENDAR,Manifest.permission.WRITE_CALENDAR},12);}});if(Build.VERSION.SDK_INT>=33)grantRow(root,"速记通知",allowed(Manifest.permission.POST_NOTIFICATIONS),()->{if(getPreferences(0).getBoolean("asked_notifications",false)&&!shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)){external=true;startActivityForResult(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName()),17);}else{getPreferences(0).edit().putBoolean("asked_notifications",true).apply();asking=true;requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},13);}});displaySheet(root);}
+ private void associateCalls(){
+  if(Build.VERSION.SDK_INT<31||address().isEmpty()){
+   android.widget.Toast.makeText(this,"请先选择索尼手机",android.widget.Toast.LENGTH_SHORT).show();return;
+  }
+  android.companion.CompanionDeviceManager manager=getSystemService(android.companion.CompanionDeviceManager.class);
+  if(manager==null)return;
+  android.bluetooth.BluetoothDevice peer=BluetoothAdapter.getDefaultAdapter().getRemoteDevice(address());
+  android.os.ParcelUuid[] services=peer.getUuids();
+  android.util.Log.i("RetroCalls","Sony SDP: "+java.util.Arrays.toString(services));
+  peer.fetchUuidsWithSdp();
+  if(manager.getAssociations().contains(address())){
+   android.widget.Toast.makeText(this,"索尼已关联，可测试接听",android.widget.Toast.LENGTH_SHORT).show();return;
+  }
+  android.companion.BluetoothDeviceFilter filter=new android.companion.BluetoothDeviceFilter.Builder().setAddress(address()).build();
+  android.companion.AssociationRequest request=new android.companion.AssociationRequest.Builder()
+      .addDeviceFilter(filter).setSingleDevice(true)
+      .setDeviceProfile(android.companion.AssociationRequest.DEVICE_PROFILE_WATCH).build();
+  manager.associate(request,new android.companion.CompanionDeviceManager.Callback(){
+   @Override public void onDeviceFound(android.content.IntentSender prompt){
+    try{startIntentSenderForResult(prompt,20,null,0,0,0);}
+    catch(android.content.IntentSender.SendIntentException error){onFailure(error.getMessage());}
+   }
+   @Override public void onFailure(CharSequence error){
+    android.widget.Toast.makeText(MainActivity.this,"伴侣关联失败："+error,android.widget.Toast.LENGTH_LONG).show();
+   }
+  },null);
+ }
+ private void showGrants(){LinearLayout root=sheet("授权");grantRow(root,"附近设备",nearby(),()->{asking=true;if(Build.VERSION.SDK_INT>=31&&!shouldShowRequestPermissionRationale(Manifest.permission.BLUETOOTH_CONNECT)&&getPreferences(0).getBoolean("denied_nearby",false)){external=true;asking=false;startActivityForResult(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,android.net.Uri.parse("package:"+getPackageName())),16);}else requestPermissions(new String[]{Manifest.permission.BLUETOOTH_CONNECT},10);});grantRow(root,"音乐访问",music(),()->openMusic());grantRow(root,"勿扰访问",getSystemService(android.app.NotificationManager.class).isNotificationPolicyAccessGranted(),()->{external=true;startActivityForResult(new Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS),18);});grantRow(root,"日历读写",calendarAccess(),()->{if(getPreferences(0).getBoolean("denied_calendar",false)&&!shouldShowRequestPermissionRationale(Manifest.permission.READ_CALENDAR)){external=true;startActivityForResult(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,android.net.Uri.parse("package:"+getPackageName())),16);}else{asking=true;requestPermissions(new String[]{Manifest.permission.READ_CALENDAR,Manifest.permission.WRITE_CALENDAR},12);}});if(Build.VERSION.SDK_INT>=31)grantRow(root,"通话伴侣测试",false,()->associateCalls());grantRow(root,"短信收发",allowed(Manifest.permission.RECEIVE_SMS)&&allowed(Manifest.permission.SEND_SMS),()->requestPermissions(new String[]{Manifest.permission.RECEIVE_SMS,Manifest.permission.SEND_SMS},19));if(Build.VERSION.SDK_INT>=33)grantRow(root,"速记通知",allowed(Manifest.permission.POST_NOTIFICATIONS),()->{if(getPreferences(0).getBoolean("asked_notifications",false)&&!shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)){external=true;startActivityForResult(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName()),17);}else{getPreferences(0).edit().putBoolean("asked_notifications",true).apply();asking=true;requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},13);}});displaySheet(root);}
  private void grantRow(LinearLayout root,String label,boolean granted,final Runnable action){divider(root);LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);PulseDot dot=new PulseDot(granted);row.addView(dot,new LinearLayout.LayoutParams(dp(26),dp(26)));row.addView(text(label,16,INK),new LinearLayout.LayoutParams(0,-2,1));row.addView(text(granted?"已就绪":"去授权 ›",13,granted?MUTED:RED));root.addView(row,new LinearLayout.LayoutParams(-1,dp(66)));if(!granted){row.setFocusable(true);row.setClickable(true);row.setBackground(selectable());row.setOnClickListener(v->{dismissSheet();action.run();});}}
  private void confirmDisconnect(){LinearLayout root=sheet("断开连接");Button stop=button("断开",()->{pending=false;stopService(new Intent(this,LinkService.class));dismissSheet();refresh();});stop.setBackground(shape(INK,26));stop.setTextColor(PAPER);root.addView(stop,new LinearLayout.LayoutParams(-1,dp(52)));displaySheet(root);}
  private boolean motion(){return Settings.Global.getFloat(getContentResolver(),Settings.Global.ANIMATOR_DURATION_SCALE,1f)>0;}

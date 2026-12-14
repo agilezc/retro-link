@@ -1,0 +1,6 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+ <instrumentation android:name=".HandsfreeProbe" android:targetPackage="org.retrolink.legacy" android:label="Hands-free transport test"/>
+
+ <instrumentation android:name=".NativeSmsProbe" android:targetPackage="org.retrolink.legacy" android:label="Native SMS test"/>
+ <instrumentation android:name=".TimescapeProbe" android:targetPackage="org.retrolink.legacy" android:label="Timescape test card"/>
+</manifest>

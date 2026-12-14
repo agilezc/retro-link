@@ -1,0 +1,5 @@
+PSP theme sound resources are byte-for-byte copies from the existing local firmware research exports:
+work/psp-research/exports/system_plugin/snd_*.wav
+Original Sony system sound assets; not newly composed or synthesized.
+See outputs/theme-sounds-1.2.4/source-manifest.json for SHA-256 provenance.
+Nothing retains retro_key_click.wav unchanged.

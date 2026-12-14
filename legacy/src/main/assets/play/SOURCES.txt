@@ -1,0 +1,1 @@
+PSP interface PNG assets: extracted from Sony PSP firmware 6.61, local research export in work/psp-research. Xperia PLAY badge: user supplied 2026-12-03. Nothing theme unchanged. Background motion is a procedural approximation, not firmware code.

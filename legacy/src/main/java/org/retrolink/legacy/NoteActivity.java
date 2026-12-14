@@ -87,6 +87,7 @@ public class NoteActivity extends StyledActivity {
   status=new TextView(this);status.setTextSize(11);setFooterStatus(status);
   if(saved!=null){shownAck=saved.getString("ack");if(shownAck==null)shownAck="";sentText=saved.getString("sent");if(sentText==null)sentText="";input.setText(saved.getString("draft"));requestId=saved.getString("request");if(requestId==null)requestId="";status.setText(saved.getString("status"));}else {input.setText(getPreferences(0).getString("draft",""));status.setText("准备输入");}
   count.setText(input.length()+" / 2000");input.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int a,int c,int f){}public void onTextChanged(CharSequence s,int a,int b,int c){count.setText(s.length()+" / 2000");}public void afterTextChanged(android.text.Editable e){}});
+  if(getIntent().getBooleanExtra("record",false))handler.post(()->startVoice());
   send.setOnClickListener(new View.OnClickListener(){public void onClick(View v){
    String text=input.getText().toString();if(voice.recording()){status.setText("请先停止录音");return;}if(!voice.hasAudio()&&text.trim().length()==0){input.setError("请输入文字");return;}
    if(!LinkService.connected){status.setText("请先返回主页建立蓝牙连接，文字未转交");return;}

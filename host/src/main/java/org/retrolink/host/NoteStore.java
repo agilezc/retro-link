@@ -6,11 +6,6 @@ final class NoteStore extends SQLiteOpenHelper {
  private void createVoice(SQLiteDatabase db){db.execSQL("CREATE TABLE voice_notes(id TEXT PRIMARY KEY,body TEXT NOT NULL,audio BLOB NOT NULL,created INTEGER NOT NULL,relay TEXT NOT NULL DEFAULT 'pending')");}
  public void onCreate(SQLiteDatabase db){createVoice(db);db.execSQL("CREATE TABLE notes(id TEXT PRIMARY KEY,body TEXT NOT NULL,created INTEGER NOT NULL,relay TEXT NOT NULL DEFAULT 'pending')");}
  public void onUpgrade(SQLiteDatabase db,int old,int next){if(old<2)db.execSQL("ALTER TABLE notes ADD COLUMN relay TEXT NOT NULL DEFAULT 'local'");if(old<3)createVoice(db);else if(old<4)db.execSQL("ALTER TABLE voice_notes ADD COLUMN relay TEXT NOT NULL DEFAULT 'local'");}
- byte[] latestVoice(){
-  try(Cursor cursor=getReadableDatabase().rawQuery("SELECT audio FROM voice_notes ORDER BY created DESC,rowid DESC LIMIT 1",null)){
-   return cursor.moveToFirst()?cursor.getBlob(0):null;
-  }finally{close();}
- }
  synchronized String saveVoice(String id,String body,String encoded){
   if(!id.matches("[a-zA-Z0-9-]{1,100}")||body.length()>2000||encoded.length()>87400)
    return "笔记格式无效，草稿已保留";

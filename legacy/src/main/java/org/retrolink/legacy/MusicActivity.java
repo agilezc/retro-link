@@ -20,13 +20,31 @@ public class MusicActivity extends StyledActivity {
    else if("ack".equals(j.optString("type")))result.setText(j.optString("result"));
   }catch(Exception e){result.setText("状态读取失败");}
  }};
- public void onCreate(Bundle b){setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);super.onCreate(b);
-  android.widget.FrameLayout scroll=new android.widget.FrameLayout(this);LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setPadding(dp(14),dp(4),dp(14),dp(4));root.setBackgroundColor(0xffeeeee8);scroll.addView(root);setContentView(scroll);
+ public void onCreate(Bundle b){
+  if (Build.VERSION.SDK_INT >= 8) {
+   setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
+  }
+  super.onCreate(b);
+  if (Build.VERSION.SDK_INT < 8) {
+   requestWindowFeature(Window.FEATURE_NO_TITLE);
+  }
+  FrameLayout frame=new FrameLayout(this);LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setPadding(dp(14),dp(4),dp(14),dp(4));root.setBackgroundColor(0xffeeeee8);if (Build.VERSION.SDK_INT < 8) {
+   ScrollView scroll = new ScrollView(this);
+   scroll.addView(root);
+   setContentView(scroll);
+  } else {
+   frame.addView(root);
+   setContentView(frame);
+  }
 
 
   status=label(root,"选择配对手机后开始连接",14,0xff777871);
   title=label(root,"等待音乐",20,0xff20201e);title.setPadding(0,dp(2),0,dp(2));
   artist=label(root,"",13,0xff777871);
+  if (Build.VERSION.SDK_INT < 8) {
+   button(root, "选择手机", new Runnable(){public void run(){selectPeer();}});
+   button(root, "连接", new Runnable(){public void run(){startLink();}});
+  }
   LinearLayout controls=new LinearLayout(this);root.addView(controls);
   button(controls,"上一首",new Runnable(){public void run(){command("previous");}});
   play=button(controls,"播放",new Runnable(){public void run(){command("toggle");}});
@@ -43,7 +61,7 @@ public class MusicActivity extends StyledActivity {
   final ArrayList<BluetoothDevice> list=new ArrayList<BluetoothDevice>(a.getBondedDevices());if(list.size()==0){status.setText("请先在蓝牙设置中配对两台手机");return;}
   String[] labels=new String[list.size()];for(int k=0;k<labels.length;k++)labels[k]=list.get(k).getName()+"\n"+list.get(k).getAddress();
   new AlertDialog.Builder(this).setTitle("选择另一台手机").setItems(labels,new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int index){
-   stopService(new Intent(MusicActivity.this,LinkService.class));getSharedPreferences("link",0).edit().putString("peer",list.get(index).getAddress()).apply();status.setText("已选择："+list.get(index).getName());
+   stopService(new Intent(MusicActivity.this,LinkService.class));getSharedPreferences("link",0).edit().putString("peer",list.get(index).getAddress()).commit();status.setText("已选择："+list.get(index).getName());
   }}).show();
  }
  private void startLink(){if(!permissions())return;

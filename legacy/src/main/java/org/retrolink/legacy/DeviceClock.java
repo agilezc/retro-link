@@ -22,7 +22,7 @@ final class DeviceClock {
  }
 
  static boolean sync(long epochMillis,String zoneId){
-  if(epochMillis<=0 || zoneId.isEmpty())return false;
+  if(epochMillis<=0 || zoneId.length() == 0)return false;
   sample=new Sample(epochMillis,zoneId);
   return true;
  }

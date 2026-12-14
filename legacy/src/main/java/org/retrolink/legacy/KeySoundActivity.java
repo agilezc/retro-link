@@ -17,11 +17,14 @@ public class KeySoundActivity extends Activity {
  }
 
  @Override public boolean dispatchTouchEvent(MotionEvent event) {
-  if (event.getActionMasked() == MotionEvent.ACTION_UP) KeySound.play();
+  playTouchSound(event);
   return super.dispatchTouchEvent(event);
  }
 
+ protected void playTouchSound(MotionEvent event){KeySound.onTouch(getWindow().getDecorView(),event);}
+
  @Override public boolean dispatchKeyEvent(KeyEvent event) {
+  if(getCurrentFocus()!=null)getCurrentFocus().setSoundEffectsEnabled(false);
   KeySound.onKey(event);
   return super.dispatchKeyEvent(event);
  }

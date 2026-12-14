@@ -1,0 +1,29 @@
+{
+  "source": "PSP firmware topmenu_plugin.rco decoded icons",
+  "mapping": {
+    "agenda": [
+      "BZ",
+      "DB"
+    ],
+    "notes": [
+      "BJ",
+      "BR"
+    ],
+    "messages": [
+      "FW",
+      "GE"
+    ],
+    "network": [
+      "AP",
+      "AP"
+    ],
+    "camera": [
+      "AL",
+      "BW"
+    ],
+    "help": [
+      "EX",
+      "FP"
+    ]
+  }
+}

@@ -58,6 +58,7 @@ final class AgendaEditor {
   final AlertDialog dialog=new AlertDialog.Builder(context).setTitle(edit?"编辑日程":"新增日程")
       .setView(scroll).setNegativeButton("取消",null).setPositiveButton("保存",null).create();
   dialog.show();
+  if(PlaySkin.enabled(context)){PlayWidgets.style(dialog.getWindow().getDecorView());dialog.getWindow().setBackgroundDrawable(new PlayWidgets.Background(context));}
   dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener(new android.view.View.OnClickListener(){
    public void onClick(android.view.View view){
     String name=title.getText().toString().trim();

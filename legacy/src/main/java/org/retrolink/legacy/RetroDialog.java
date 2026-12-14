@@ -15,7 +15,7 @@ final class RetroDialog {
     return super.dispatchKeyEvent(event);
    }
    @Override public boolean dispatchTouchEvent(MotionEvent event){
-    if(event.getActionMasked()==MotionEvent.ACTION_UP)KeySound.play();
+    KeySound.onTouch(getWindow().getDecorView(),event);
     return super.dispatchTouchEvent(event);
    }
   };dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
@@ -24,8 +24,9 @@ final class RetroDialog {
   if(message.length()>0){TextView body=label(context,message,12,0xff777871);body.setPadding(0,dp(context,8),0,dp(context,10));root.addView(body);}
   final LinearLayout choices=new LinearLayout(context);choices.setOrientation(LinearLayout.VERTICAL);root.addView(choices);
   final int[] page={0};final Runnable[] render=new Runnable[1];render[0]=new Runnable(){public void run(){choices.removeAllViews();for(int i=page[0]*3;i<Math.min(options.length,page[0]*3+3);i++){final int index=i;Button button=new Button(context);button.setText((i==selected?"●  ":"")+options[i]);button.setTypeface(UiFonts.body(context));UiMetrics.text(button,13);button.setMinHeight(0);button.setMinimumHeight(0);button.setGravity(Gravity.LEFT|Gravity.CENTER_VERTICAL);button.setTextColor(0xff20201e);button.setPadding(dp(context,12),0,dp(context,12),0);button.setBackgroundResource(R.drawable.retro_row);choices.addView(button,new LinearLayout.LayoutParams(-1,dp(context,42)));button.setOnClickListener(new View.OnClickListener(){public void onClick(View v){dialog.dismiss();if(action!=null)action.choose(index);}});}
-  }};render[0].run();if(options.length>3){LinearLayout nav=new LinearLayout(context);for(int n=0;n<2;n++){final int direction=n==0?-1:1;Button b=new Button(context);b.setText(n==0?"←":"→");b.setBackgroundResource(R.drawable.retro_row);nav.addView(b,new LinearLayout.LayoutParams(0,dp(context,28),1));b.setOnClickListener(new View.OnClickListener(){public void onClick(View v){page[0]=Math.max(0,Math.min((options.length-1)/3,page[0]+direction));render[0].run();}});}root.addView(nav);}
+  if(PlaySkin.enabled(context))PlayWidgets.style(choices);}};render[0].run();if(options.length>3){LinearLayout nav=new LinearLayout(context);for(int n=0;n<2;n++){final int direction=n==0?-1:1;Button b=new Button(context);b.setText(n==0?"←":"→");b.setBackgroundResource(R.drawable.retro_row);nav.addView(b,new LinearLayout.LayoutParams(0,dp(context,28),1));b.setOnClickListener(new View.OnClickListener(){public void onClick(View v){page[0]=Math.max(0,Math.min((options.length-1)/3,page[0]+direction));render[0].run();}});}root.addView(nav);}
   TextView cancel=label(context,"返回",12,0xff777871);cancel.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);cancel.setFocusable(true);cancel.setClickable(true);root.addView(cancel,new LinearLayout.LayoutParams(-1,dp(context,30)));cancel.setOnClickListener(new View.OnClickListener(){public void onClick(View v){dialog.dismiss();}});
+  if(PlaySkin.enabled(context)){PlayWidgets.style(root);root.setBackgroundDrawable(new PlayWidgets.Background(context));}
   dialog.setContentView(root);Window w=dialog.getWindow();if(w!=null){w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));w.setLayout(Math.min(context.getResources().getDisplayMetrics().widthPixels-dp(context,48),dp(context,390)),-2);}dialog.show();if(w!=null)w.setLayout(Math.min(context.getResources().getDisplayMetrics().widthPixels-dp(context,48),dp(context,390)),-2);
  }
  private static int dp(Context c,int n){return UiMetrics.unit(c,n);}

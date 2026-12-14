@@ -18,6 +18,7 @@ public class LinkService extends Service {
  private final Handler handler=new Handler();
  private boolean unlockRegistered;private final BroadcastReceiver unlocked=new BroadcastReceiver(){public void onReceive(Context c,Intent i){NoteDelivery.update(c);}};
  private static volatile LinkService active;
+ static void smsResult(JSONObject result){LinkService a=active;if(a!=null)a.handler.post(()->{if(a.connected)try{a.send(result);}catch(Exception ignored){}});}
  private volatile boolean running=false;
  private volatile BluetoothSocket socket;
  private volatile BluetoothServerSocket server;
@@ -117,10 +118,31 @@ public class LinkService extends Service {
    catch(Exception e){if(socket==connection){event("连接中断：发送失败");closeConnection();}}
   }});
  }
+ static void smsQueued(){
+  final LinkService service=active;
+  if(service!=null)service.handler.post(new Runnable(){public void run(){service.flushSms();}});
+ }
+ private void flushSms(){
+  if(!connected||checkSelfPermission(android.Manifest.permission.RECEIVE_SMS)!=android.content.pm.PackageManager.PERMISSION_GRANTED)return;
+  for(JSONObject sms:SmsRelay.pending(this)){
+   try{send(sms);}catch(Exception error){return;}
+  }
+ }
+ static void syncCall(){
+  LinkService service=active;
+  if(service==null||!connected)return;
+  try{service.send(CompanionCalls.snapshot());}catch(Exception ignored){}
+ }
  private void receive(JSONObject j){try{
   String type=j.optString("type");
+  if("call_command".equals(type)){
+   if(connected&&session.equals(j.optString("session")))CompanionCalls.control(j.optString("id"),j.optString("op"));
+   return;
+  }
+  if("sms_send".equals(type)||"sms_status".equals(type)){if(connected&&session.equals(j.optString("session"))){JSONObject reply="sms_send".equals(type)?SmsSend.send(this,j):SmsSend.status(this,j.optString("id"));if(!reply.has("status"))reply=new JSONObject().put("type","sms_send_ack").put("id",j.optString("id")).put("status","unknown").put("result","主手机无记录，请核对后再操作");send(reply);}return;}
+  if("native_sms_ack".equals(type)){SmsRelay.ack(this,j.optString("id"));return;}
   if("ping".equals(type)){JSONObject pong=new JSONObject();pong.put("type","pong");send(pong);return;}
-  if("hello".equals(type)){if(j.optInt("version")!=1){closeConnection();return;} failures=0;transition("connected","蓝牙已连接"); publish(); sendPhoneStatus(); MediaAccess.snapshot(); if(calendar!=null)calendar.refresh(); return;}
+  if("hello".equals(type)){if(j.optInt("version")!=1){closeConnection();return;} failures=0;transition("connected","蓝牙已连接"); publish(); sendPhoneStatus(); syncCall(); MediaAccess.snapshot(); flushSms(); if(calendar!=null)calendar.refresh(); return;}
   if("phone_status_request".equals(type)||"phone_ring".equals(type)||"phone_ring_stop".equals(type)||"phone_mode".equals(type)){
    if(!connected||!session.equals(j.optString("session")))return;
    if(!"phone_status_request".equals(type)){
@@ -157,12 +179,12 @@ public class LinkService extends Service {
    else{seen.add(key);if(seen.size()>128)seen.remove(seen.iterator().next());ack.put("result",ChatGptRelay.dispatch(j.optString("text")));}
    send(ack);data(ack);return;
   }
-  if("reply".equals(type)){
+  if("reply".equals(type)||"notification_action".equals(type)){
    if(!session.equals(j.optString("session")))return;
    JSONObject ack=new JSONObject();ack.put("type","reply_ack");ack.put("id",j.optString("id"));
-   String id="reply:"+j.optString("id");
+   String id=type+":"+j.optString("id");
    if(seen.contains(id))ack.put("result","重复请求已忽略，请在主手机确认状态");
-   else{seen.add(id);if(seen.size()>128)seen.remove(seen.iterator().next());ack.put("result",MediaAccess.reply(j.optString("token"),j.optString("text")));}
+   else{seen.add(id);if(seen.size()>128)seen.remove(seen.iterator().next());ack.put("result","reply".equals(type)?MediaAccess.reply(j.optString("token"),j.optString("text")):MediaAccess.notificationAction(j.optString("token"),j.optString("operation")));}
    send(ack);return;
   }
   if("command".equals(type))execute(j);
